@@ -954,6 +954,9 @@ def sprechbar(text: str) -> str:
     """Reste von Formatierung entfernen, die eine Stimme mitlesen würde."""
     t = re.sub(r"\[([^\]]+)\]\(https?://[^)]+\)", r"\1", text)
     t = re.sub(r"https?://\S+", "", t)
+    # Verirrte Steuerzeichen des Sprachmodells (z. B. "<reasoning_effort>") darf niemand vorgelesen bekommen
+    t = re.sub(r"</?[A-Za-z][\w:.-]*[^<>]{0,80}>", " ", t)
+    t = re.sub(r"\bantml:[\w:.-]*>?", " ", t)
     t = re.sub(r"[*_`#]+", "", t)
     t = re.sub(r"^\s*[-•]\s+", "", t, flags=re.M)
     t = re.sub(r"\s+", " ", t)
@@ -1279,6 +1282,16 @@ class Gehirn:
             return "Das wurde mir gerade zu verschachtelt. Bitte versuchen Sie es noch einmal einfacher.", False
 
         satz = sprechbar(" ".join(b.text for b in antwort.content if b.type == "text"))
+        if not satz and antwort.stop_reason == "end_turn" and not g.get("leer_wiederholt"):
+            # Leere oder unbrauchbare Antwort: die Frage einmal frisch stellen statt "Erledigt." zu sagen
+            g["leer_wiederholt"] = True
+            del nachrichten[-1]
+            if nachrichten and nachrichten[-1].get("role") == "user" and nachrichten[-1].get("content") == text:
+                del nachrichten[-1]
+                try:
+                    return await self._antworte(text, g, getan, cid)
+                finally:
+                    g.pop("leer_wiederholt", None)
         if antwort.stop_reason == "max_tokens":    # abgeschnitten: evtl. offener Werkzeugaufruf im Verlauf -> nicht weiterführen
             self.gespraeche.pop(cid, None)
             satz = satz or "Das wurde mir zu lang. Bitte fragen Sie etwas genauer."

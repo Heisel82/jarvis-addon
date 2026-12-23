@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.4
+
+- Jarvis liest keine verirrten Steuerzeichen mehr vor und fragt bei einer leeren Antwort einmal nach.
+
 ## 1.0.3
 
 - Das Gerät wird auch erkannt, wenn Home Assistant den Raum vor die Kennungen setzt.
