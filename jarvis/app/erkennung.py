@@ -38,10 +38,19 @@ def praefix_ermitteln(esphome_dienste, bisher: str = "") -> str:
         next((p for p in gefunden if p.startswith("jarvis")), gefunden[0])
 
 
+def _enthaelt(objekt: str, praefix: str) -> bool:
+    """True, wenn der Gerätename als ganzes Wortstück in der Kennung steckt (jarvis in wohnzimmer_jarvis_licht)."""
+    return f"_{praefix}_" in f"_{objekt}_"
+
+
 def satellit_ermitteln(zustaende: list[dict], praefix: str) -> str:
     alle = sorted(z["entity_id"] for z in zustaende if z["entity_id"].startswith("assist_satellite."))
     if praefix:
         eigene = [e for e in alle if e.split(".", 1)[1].startswith(praefix)]
+        if eigene:
+            return eigene[0]
+        # Neuere Home-Assistant-Fassungen setzen den Raum davor: assist_satellite.wohnzimmer_jarvis_assist_satellit
+        eigene = [e for e in alle if _enthaelt(e.split(".", 1)[1], praefix)]
         if eigene:
             return eigene[0]
     return alle[0] if len(alle) == 1 else ""
@@ -60,7 +69,7 @@ def auswerten(zustaende: list[dict], dienste: list[dict], config: dict, einstell
     # Eigene Entitäten des Geräts (Weckwort-Regler, Stummschalter, Lautsprecher)
     eigene = {e for e in geraet_entitaeten}
     if praefix:
-        eigene |= {z["entity_id"] for z in zustaende if z["entity_id"].split(".", 1)[1].startswith(praefix + "_")}
+        eigene |= {z["entity_id"] for z in zustaende if _enthaelt(z["entity_id"].split(".", 1)[1], praefix)}
     if satellit:
         eigene.add(satellit)
 

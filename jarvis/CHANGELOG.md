@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.3
+
+- Das Gerät wird auch erkannt, wenn Home Assistant den Raum vor die Kennungen setzt.
+
 ## 1.0.2
 
 - Der Eintrag „Jarvis“ erscheint von selbst in der Seitenleiste.
