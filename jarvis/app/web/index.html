@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis einrichten</title>
+<style>
+:root { color-scheme: light dark; --grund:#f3f5f8; --karte:#fff; --text:#1a2330; --leise:#566273; --rand:#d8dee7;
+  --blau:#0b62b8; --blautext:#fff; --gruen:#1b7f45; --rot:#b3261e; --hell:#eaf2fb; }
+@media (prefers-color-scheme: dark) { :root { --grund:#10151c; --karte:#1a212b; --text:#e9eef5; --leise:#a5b1c0;
+  --rand:#313c4a; --blau:#6db3f7; --blautext:#0b1520; --gruen:#5fd08d; --rot:#ff9a90; --hell:#1d2c3d; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--grund); color:var(--text); font:18px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+main { max-width:720px; margin:0 auto; padding:20px 16px 60px; }
+h1 { font-size:1.7rem; line-height:1.25; margin:.2em 0; }
+h2 { font-size:1.25rem; margin:2em 0 .5em; }
+h3 { font-size:1.08rem; margin:0; }
+p { margin:.4em 0; }
+.leise { color:var(--leise); }
+#stand { margin:0 0 20px; }
+ol.schritte { list-style:none; margin:0; padding:0; }
+.schritt { display:flex; gap:14px; background:var(--karte); border:1px solid var(--rand); border-radius:12px;
+  padding:14px 16px; margin:0 0 10px; }
+.schritt.jetzt { border:2px solid var(--blau); }
+.schritt > div { min-width:0; flex:1; }
+.zeichen { flex:0 0 34px; height:34px; border-radius:50%; border:2px solid var(--rand); display:grid; place-items:center;
+  font-weight:700; color:var(--leise); }
+.erledigt .zeichen { background:var(--gruen); border-color:var(--gruen); color:var(--karte); }
+.fehler .zeichen { background:var(--rot); border-color:var(--rot); color:var(--karte); }
+.tun { background:var(--hell); border-radius:8px; padding:10px 12px; margin:.6em 0; }
+.knoepfe { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
+button, a.knopf { font:inherit; font-weight:600; min-height:48px; padding:10px 18px; border-radius:10px; cursor:pointer;
+  border:2px solid var(--blau); background:var(--blau); color:var(--blautext); text-decoration:none; display:inline-flex;
+  align-items:center; }
+button.zweit, a.knopf { background:transparent; color:var(--blau); }
+button:disabled { opacity:.55; cursor:wait; }
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible { outline:3px solid var(--blau); outline-offset:2px; }
+.karte { background:var(--karte); border:1px solid var(--rand); border-radius:12px; padding:14px 16px; margin:0 0 10px; }
+label { display:block; font-weight:600; margin:.8em 0 .3em; }
+input { font:inherit; width:100%; min-height:48px; padding:8px 12px; border-radius:8px; border:2px solid var(--rand);
+  background:var(--grund); color:var(--text); }
+summary { cursor:pointer; font-weight:600; padding:6px 0; min-height:40px; }
+details + details { border-top:1px solid var(--rand); }
+#meldung { position:sticky; top:0; z-index:2; border-radius:10px; padding:12px 16px; margin:0 0 14px; background:var(--karte);
+  border:2px solid var(--blau); overflow-wrap:anywhere; }
+#meldung.schlecht { border-color:var(--rot); }
+textarea { width:100%; height:220px; font:14px/1.4 ui-monospace, Consolas, monospace; background:var(--grund); color:var(--text);
+  border:1px solid var(--rand); border-radius:8px; padding:10px; margin-top:10px; }
+dialog { max-width:min(460px, calc(100vw - 32px)); border:1px solid var(--rand); border-radius:14px; padding:20px;
+  background:var(--karte); color:var(--text); }
+dialog::backdrop { background:rgba(0,0,0,.5); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Jarvis einrichten</h1>
+  <p id="stand" class="leise" role="status">Einen Moment, Jarvis schaut nach …</p>
+  <div id="meldung" role="status" aria-live="polite" hidden></div>
+  <ol class="schritte" id="schritte"></ol>
+
+  <h2>Eigener Schlüssel</h2>
+  <div class="karte">
+    <p id="schluesseltext" class="leise"></p>
+    <p>Jarvis denkt mit der künstlichen Intelligenz „Claude“. Der mitgelieferte Starter-Schlüssel reicht für den Anfang.
+      Mit einem eigenen Schlüssel läuft Jarvis auf Ihre Rechnung. Abgerechnet wird nur, was Sie wirklich nutzen.</p>
+    <details>
+      <summary>So bekommen Sie einen eigenen Schlüssel</summary>
+      <ol>
+        <li>Öffnen Sie <a href="https://platform.claude.com/" target="_blank" rel="noopener">platform.claude.com</a> und melden Sie sich mit Ihrer E-Mail-Adresse an.</li>
+        <li>Laden Sie unter „Billing“ ein kleines Guthaben auf. Ein Monats-Abo von Claude reicht dafür nicht, das ist etwas anderes.</li>
+        <li>Öffnen Sie „API keys“, drücken Sie „Create key“ und nennen Sie ihn „Jarvis“.</li>
+        <li>Kopieren Sie den langen Text, der mit „sk-ant-“ beginnt. Er wird nur einmal gezeigt.</li>
+        <li>Fügen Sie ihn hier ein und drücken Sie „Prüfen und speichern“.</li>
+      </ol>
+    </details>
+    <form id="schluesselform">
+      <label for="schluessel">Schlüssel einfügen</label>
+      <input id="schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+      <div class="knoepfe">
+        <button type="submit">Prüfen und speichern</button>
+        <button type="button" class="zweit" id="starter" data-aktion="starter" hidden>Wieder Starter-Schlüssel nehmen</button>
+      </div>
+    </form>
+  </div>
+
+  <h2>Hilfe, es geht nicht</h2>
+  <div class="karte">
+    <details><summary>Jarvis reagiert nicht auf „Hey Jarvis“</summary>
+      <p>Schauen Sie auf den Bildschirm des Geräts: Ist das Mikrofon stumm geschaltet? Sprechen Sie einmal aus etwa einem Meter
+        Entfernung. Hilft das nicht, ziehen Sie den Stecker, warten zehn Sekunden und stecken ihn wieder ein.</p></details>
+    <details><summary>Jarvis hört zu, antwortet aber nicht</summary>
+      <p>Drücken Sie oben beim letzten Schritt auf „Testsatz schicken“. Kommt dort eine Antwort, fehlt nur die Stimme: Sehen Sie
+        beim Schritt „Hören und Sprechen“ nach. Kommt keine, starten Sie das Add-on neu: Einstellungen → Apps (früher „Add-ons“) → Jarvis →
+        „Neu starten“.</p></details>
+    <details><summary>Das Gerät wird nicht gefunden</summary>
+      <p>Gerät und Home Assistant müssen im selben WLAN sein, nicht im Gäste-WLAN. Nach dem Einstecken dauert es bis zu zwei
+        Minuten, bis das Gerät hier erscheint.</p></details>
+    <details><summary>Jarvis sagt, dass Guthaben oder Schlüssel fehlt</summary>
+      <p>Der Starter-Schlüssel hat ein begrenztes Guthaben. Ist es aufgebraucht, tragen Sie oben einen eigenen Schlüssel ein.
+        Haben Sie schon einen eigenen, laden Sie bei Claude unter „Billing“ neues Guthaben auf.</p></details>
+    <details><summary>Nach dem Neustart passiert nichts</summary>
+      <p>Home Assistant braucht bis zu fünf Minuten. Laden Sie danach diese Seite neu.</p></details>
+    <p>Kommen Sie nicht weiter? Kopieren Sie den Bericht und schicken Sie ihn per Nachricht Ihrem Schwiegersohn. Ihr Schlüssel
+      steht nicht darin.</p>
+    <div class="knoepfe"><button type="button" class="zweit" id="diagnose">Diagnose kopieren</button></div>
+    <textarea id="bericht" readonly hidden aria-label="Diagnosebericht"></textarea>
+  </div>
+</main>
+<dialog id="frage" aria-labelledby="fragetext">
+  <p id="fragetext"></p>
+  <div class="knoepfe"><button type="button" id="ja">Ja</button><button type="button" class="zweit" id="nein">Abbrechen</button></div>
+</dialog>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const KNOEPFE = { pruefen:"Erneut prüfen", geraet_aufnehmen:"Gerät aufnehmen", neustart:"Home Assistant jetzt neu starten",
+  test:"Testsatz schicken", hallo:"Jarvis laut Hallo sagen lassen",
+  starter:"Wieder Starter-Schlüssel nehmen", assistent_zuruecksetzen:"Wieder Jarvis einstellen" };
+const ZWEIT = new Set(["pruefen", "hallo", "starter"]);
+const FRAGEN = {
+  neustart: "Home Assistant jetzt neu starten? Das dauert zwei bis fünf Minuten.",
+  hallo: "Jarvis spricht jetzt laut über das Gerät. Einverstanden?" };
+let beschaeftigt = false, zuletzt = "";
+
+function el(art, klasse, text) {
+  const e = document.createElement(art);
+  if (klasse) e.className = klasse;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function melden(text, gut = true) {
+  clearTimeout(melden.uhr);
+  if (gut && !beschaeftigt) melden.uhr = setTimeout(() => melden(""), 30000);
+  $("meldung").textContent = text; $("meldung").className = gut ? "" : "schlecht"; $("meldung").hidden = !text;
+}
+async function holen(pfad, daten) {
+  const r = await fetch(pfad, daten === undefined ? { cache: "no-store" } :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r;
+}
+function fragen(text) {                  // eigenes Fenster: confirm() ist in manchen Handy-Apps gesperrt
+  return new Promise(fertig => {
+    const f = $("frage");
+    $("fragetext").textContent = text;
+    $("ja").onclick = () => f.close("ja");
+    $("nein").onclick = () => f.close("nein");
+    f.onclose = () => fertig(f.returnValue === "ja");
+    f.returnValue = "nein";
+    f.showModal();
+  });
+}
+function sperren(an) {
+  beschaeftigt = an;
+  document.querySelectorAll("button").forEach(b => { b.disabled = an; });
+}
+function zeichnen(s) {
+  const bild = JSON.stringify(s);
+  if (bild === zuletzt) return;          // nichts Neues: Fokus und Vorleseprogramm in Ruhe lassen
+  zuletzt = bild;
+  const liste = $("schritte");
+  liste.replaceChildren();
+  const pflicht = s.schritte;
+  const erster = pflicht.find(x => x.status !== "erledigt" && (x.tun || x.knoepfe.length));
+  s.schritte.forEach((x, i) => {
+    const li = el("li", "schritt " + x.status + (x === erster ? " jetzt" : ""));
+    const zeichen = el("span", "zeichen", x.status === "erledigt" ? "✓" : x.status === "fehler" ? "!" : String(i + 1));
+    zeichen.setAttribute("role", "img");
+    zeichen.setAttribute("aria-label", { erledigt: "Erledigt", fehler: "Problem", offen: "Noch offen" }[x.status]);
+    const inhalt = el("div");
+    inhalt.append(el("h3", "", x.titel), el("p", "leise", x.text));
+    if (x.tun) {
+      const tun = el("div", "tun");
+      tun.append(el("strong", "", "Was Sie jetzt tun: "), x.tun);
+      inhalt.append(tun);
+    }
+    if (x.knoepfe.length || x.links.length) {
+      const reihe = el("div", "knoepfe");
+      x.knoepfe.forEach(k => {
+        if (k === "geraetecode") { inhalt.append(codefeld()); return; }
+        const b = el("button", ZWEIT.has(k) ? "zweit" : "", KNOEPFE[k] || k);
+        b.type = "button"; b.dataset.aktion = k; b.disabled = beschaeftigt;
+        reihe.append(b);
+      });
+      x.links.forEach(l => {
+        const a = el("a", "knopf", l.text);
+        a.href = l.url; a.target = "_top";   // öffnet die Stelle direkt in Home Assistant
+        reihe.append(a);
+      });
+      inhalt.append(reihe);
+    }
+    li.append(zeichen, inhalt);
+    liste.append(li);
+  });
+  const fertig = pflicht.filter(x => x.status === "erledigt").length;
+  $("stand").textContent = s.fertig ? "Alles fertig. Sagen Sie einfach „Hey Jarvis“."
+    : `${fertig} von ${pflicht.length} Schritten sind erledigt. Das meiste macht Jarvis von selbst.`;
+  $("schluesseltext").textContent = s.schluessel.text;
+  $("starter").hidden = !(s.schluessel.vorhanden && s.schluessel.herkunft === "eigen");
+}
+function codefeld() {
+  const f = el("form");
+  const l = el("label", "", "Gerätecode vom Bildschirm");
+  l.htmlFor = "code";
+  const i = el("input");
+  i.id = "code"; i.autocomplete = "off"; i.spellcheck = false; i.setAttribute("autocapitalize", "none");
+  const b = el("button", "", "Gerät verbinden");
+  b.type = "submit"; b.style.marginTop = "10px";
+  f.append(l, i, b);
+  f.addEventListener("submit", e => { e.preventDefault(); senden("einrichtung/geraetecode", { code: i.value }, i); });
+  return f;
+}
+async function senden(pfad, daten, feld) {
+  if (beschaeftigt) return;
+  sperren(true); melden("Einen Moment bitte, das wird geprüft …");
+  try {
+    const r = await (await holen(pfad, daten)).json();
+    beschaeftigt = false;
+    melden(r.text, r.ok);
+    if (r.ok) feld.value = "";
+  } catch { melden("Das hat gerade nicht geklappt. Bitte noch einmal versuchen.", false); }
+  sperren(false); laden();
+}
+async function laden() {
+  try { zeichnen(await (await holen("einrichtung/status")).json()); }
+  catch { zuletzt = ""; $("stand").textContent = "Jarvis antwortet gerade nicht. Die Seite versucht es von selbst weiter."; }
+}
+async function aktion(name) {
+  if (beschaeftigt) return;
+  if (FRAGEN[name] && !await fragen(FRAGEN[name])) return;
+  sperren(true);
+  melden(name === "test" ? "Jarvis denkt nach. Das kann bis zu einer Minute dauern …" : "Einen Moment bitte …");
+  try {
+    const r = await (await holen("einrichtung/aktion", { aktion: name })).json();
+    beschaeftigt = false;
+    melden((name === "test" && r.ok ? "Antwort von Jarvis: " : "") + r.text, r.ok);
+  } catch { melden("Das hat gerade nicht geklappt. Bitte in einer Minute noch einmal versuchen.", false); }
+  sperren(false);
+  laden();
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("button[data-aktion]");
+  if (b) aktion(b.dataset.aktion);
+});
+$("schluesselform").addEventListener("submit", e => {
+  e.preventDefault();
+  senden("einrichtung/schluessel", { schluessel: $("schluessel").value }, $("schluessel"));
+});
+$("diagnose").addEventListener("click", async () => {
+  try {
+    const text = await (await holen("einrichtung/diagnose")).text();
+    const feld = $("bericht");
+    feld.value = text; feld.hidden = false;
+    let kopiert = false;
+    try { await navigator.clipboard.writeText(text); kopiert = true; }
+    catch { feld.focus(); feld.select(); try { kopiert = document.execCommand("copy"); } catch { /* bleibt markiert */ } }
+    melden(kopiert ? "Der Bericht ist kopiert. Fügen Sie ihn jetzt in eine Nachricht ein."
+      : "Bitte den Text im Feld unten lange gedrückt halten und „Kopieren“ wählen.", kopiert);
+  } catch { melden("Der Bericht konnte gerade nicht erstellt werden.", false); }
+});
+laden();
+setInterval(() => { if (!beschaeftigt && !document.hidden) laden(); }, 5000);
+</script>
+</body>
+</html>

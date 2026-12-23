@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Jarvis Gehirn",
+        "description": "Connects the voice assistant to the Jarvis add-on. Nothing to fill in, just press Submit."
+      }
+    },
+    "abort": {
+      "already_configured": "Jarvis Gehirn is already set up.",
+      "single_instance_allowed": "Jarvis Gehirn is already set up."
+    }
+  }
+}

@@ -1,0 +1,33 @@
+name: Jarvis
+version: "1.0.0"
+slug: jarvis
+description: Persönlicher Sprachassistent für das Jarvis-Gerät. Richtet sich fast von selbst ein.
+arch:
+  - amd64
+  - aarch64
+homeassistant: "2025.12.0"
+startup: application
+boot: auto
+# Die Home-Assistant-Basis-Images bringen einen eigenen Init (S6) mit.
+init: false
+timeout: 20
+# Jarvis steuert Geräte über den Supervisor-Zugang; ein eigener Token ist nicht nötig.
+homeassistant_api: true
+# Ausdrücklich eingeschaltet: Der Supervisor will die Vorgabe für diese beiden Wege irgendwann auf "aus" stellen.
+homeassistant_api_proxy: true
+supervisor_api_tcp: true
+# Einrichtungsseite in der Seitenleiste
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:robot-happy-outline
+panel_title: Jarvis
+# Bewusst KEINE "ports": Das Gehirn (8781) ist nur im internen Home-Assistant-Netz erreichbar.
+watchdog: "http://[HOST]:[PORT:8781]/status"
+map:
+  # für custom_components/jarvis_gehirn
+  - type: homeassistant_config
+    read_only: false
+options:
+  ausfuehrliches_protokoll: false
+schema:
+  ausfuehrliches_protokoll: bool

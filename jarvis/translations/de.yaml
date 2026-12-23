@@ -1,0 +1,4 @@
+configuration:
+  ausfuehrliches_protokoll:
+    name: Ausführliches Protokoll
+    description: Nur einschalten, wenn etwas nicht funktioniert. Danach das Add-on neu starten. Schlüssel werden nie mitgeschrieben.

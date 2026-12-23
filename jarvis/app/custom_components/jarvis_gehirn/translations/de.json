@@ -1,0 +1,14 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Jarvis Gehirn",
+        "description": "Verbindet den Sprachassistenten mit dem Add-on „Jarvis“. Sie müssen nichts eintragen, einfach auf „Absenden“ drücken."
+      }
+    },
+    "abort": {
+      "already_configured": "Jarvis Gehirn ist schon eingerichtet.",
+      "single_instance_allowed": "Jarvis Gehirn ist schon eingerichtet."
+    }
+  }
+}

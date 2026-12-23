@@ -1,0 +1,7 @@
+firmware/
+tests/
+SCHNITTSTELLEN.md
+**/__pycache__/
+*.bin
+*.log
+secrets.yaml
