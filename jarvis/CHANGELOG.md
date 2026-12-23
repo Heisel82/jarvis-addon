@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.2
+
+- Der Eintrag „Jarvis“ erscheint von selbst in der Seitenleiste.
+
 ## 1.0.1
 
 - Die Einrichtung fragt Home Assistant deutlich seltener nach der Geräteliste. In großen Häusern wurde Home Assistant dadurch träge.

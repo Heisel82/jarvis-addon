@@ -1,5 +1,5 @@
 name: Jarvis
-version: "1.0.1"
+version: "1.0.2"
 slug: jarvis
 description: Persönlicher Sprachassistent für das Jarvis-Gerät. Richtet sich fast von selbst ein.
 arch:
@@ -13,6 +13,7 @@ init: false
 timeout: 20
 # Jarvis steuert Geräte über den Supervisor-Zugang; ein eigener Token ist nicht nötig.
 homeassistant_api: true
+hassio_api: true
 # Ausdrücklich eingeschaltet: Der Supervisor will die Vorgabe für diese beiden Wege irgendwann auf "aus" stellen.
 homeassistant_api_proxy: true
 supervisor_api_tcp: true
