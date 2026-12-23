@@ -5,3 +5,4 @@ SCHNITTSTELLEN.md
 *.bin
 *.log
 secrets.yaml
+*.bak*

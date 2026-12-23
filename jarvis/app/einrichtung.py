@@ -44,6 +44,8 @@ LINK_GERAETE = {"text": "Geräte & Dienste öffnen", "url": LINK + "integrations
 LINK_ASSISTENTEN = {"text": "Sprachassistenten öffnen", "url": LINK + "voice_assistants"}
 
 OFFEN, ERLEDIGT, FEHLER = "offen", "erledigt", "fehler"
+LESE_ABSTAND = 300                       # Sekunden: so lange gilt die eingelesene Geräte- und Diensteliste im Leerlauf
+
 SCHRITTE = (                            # Reihenfolge = Reihenfolge auf der Seite
     ("verbindung", "Verbindung zu Home Assistant"),
     ("geraet", "Jarvis-Gerät aufnehmen"),
@@ -256,6 +258,8 @@ class Einrichtung:
         self._start = time.monotonic()
         self._letzter_besuch = 0.0
         self._bald = False                       # nächster Durchlauf schon in wenigen Sekunden
+        self._frisch = True                      # nächster Durchlauf liest Geräte und Dienste neu statt aus dem Speicher
+        self._lese_speicher: tuple[float, dict] | None = None
         self._neustart_seit = 0.0
         self._schluessel_geprueft: tuple[str, str, float] | None = None    # (Schlüssel, Ergebnis, Zeit) nur im RAM
         self._leerer_schluessel: str | None = None   # Schlüssel, dessen Guthaben aufgebraucht ist (nur im RAM)
@@ -334,7 +338,7 @@ class Einrichtung:
             return 600
         jetzt = time.monotonic()
         aktiv = jetzt - self._start < 1800 or (self._letzter_besuch and jetzt - self._letzter_besuch < 600)
-        return 30 if aktiv else 300
+        return 60 if aktiv else 300
 
     async def _schleife(self) -> None:
         while True:
@@ -348,15 +352,20 @@ class Einrichtung:
             try:
                 async with asyncio.timeout(self._pause()):
                     await self._wecker.wait()
+                self._frisch = True              # jemand hat auf der Seite etwas gedrückt
             except TimeoutError:
                 pass
 
     async def lauf(self) -> None:
         """Ein vollständiger Durchlauf über alle Schritte."""
         async with self._lauf_sperre:
+            if self._bald:
+                self._frisch = True              # es ist gerade etwas im Gange: nicht aus dem Speicher lesen
             self._bald = False
             try:
                 async with HaZugang(self.sitzung()) as ha:
+                    if not self.erledigt("verbindung"):
+                        self._frisch = True      # Home Assistant war weg (Neustart): danach ist alles neu zu lesen
                     if await self._s_verbindung(ha):
                         await self._alle_schritte(ha)
             except (HaWeg, HaFehler) as fehler:
@@ -380,7 +389,9 @@ class Einrichtung:
 
     async def _alle_schritte(self, ha: HaZugang) -> None:
         self.gelesen = {}
-        await self._einlesen(ha)
+        await self._einlesen(ha, frisch=self._frisch)
+        self._frisch = False
+        vorher = {k: v.get("status") for k, v in self.schritte.items()}
         for kennung, funktion in (
             ("geraet", self._s_geraet), ("schluessel", self._s_schluessel), ("integration", self._s_integration),
             ("eintrag", self._s_eintrag), ("todo", self._s_todo), ("assistent", self._s_assistent),
@@ -398,13 +409,23 @@ class Einrichtung:
                             "verschicken.", ["pruefen"], technik=technik)
         if self.fertig:
             self.merker["einmal_fertig"] = True
+        # Hat sich etwas bewegt oder soll es gleich weitergehen, beim nächsten Mal wieder frisch lesen
+        if self._bald or vorher != {k: v.get("status") for k, v in self.schritte.items()}:
+            self._frisch = True
         await self._display(ha)
 
-    async def _einlesen(self, ha: HaZugang) -> None:
+    async def _einlesen(self, ha: HaZugang, frisch: bool = True) -> None:
+        """Liest Geräte, Entitäten und Dienste. Das sind in großen Häusern mehrere Megabyte und kostet Home Assistant
+        spürbar Rechenzeit: im Leerlauf (frisch=False) deshalb höchstens alle fünf Minuten neu holen."""
         g = self.gelesen
-        g["entitaeten"] = await ha.ws("config/entity_registry/list") or []
-        g["geraete"] = await ha.ws("config/device_registry/list") or []
-        g["dienste"] = await ha.ws("get_services") or {}
+        alt = self._lese_speicher
+        if not frisch and alt and time.monotonic() - alt[0] < LESE_ABSTAND:
+            g.update(alt[1])
+        else:
+            g["entitaeten"] = await ha.ws("config/entity_registry/list") or []
+            g["geraete"] = await ha.ws("config/device_registry/list") or []
+            g["dienste"] = await ha.ws("get_services") or {}
+            self._lese_speicher = (time.monotonic(), {k: g[k] for k in ("entitaeten", "geraete", "dienste")})
         g["plattform"] = {e["entity_id"]: e.get("platform") for e in g["entitaeten"]}
 
     # ---- a) Verbindung
