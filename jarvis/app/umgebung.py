@@ -34,6 +34,7 @@ STANDARD = {
     "antwort_zeitlimit": 55,           # Sekunden; danach kommt in jedem Fall ein gesprochener Satz
     "gespraech_merken_minuten": 10,
     "humor": 5,
+    "frechheit": 0,
     "ausfuehrlichkeit": 2,
     "websuche": True,
     "geraete_praefix": "",             # ESPHome-Name des Geräts, z. B. "jarvis" (wird ermittelt)

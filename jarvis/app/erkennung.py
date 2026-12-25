@@ -145,6 +145,16 @@ def auswerten(zustaende: list[dict], dienste: list[dict], config: dict, einstell
         "lautsprecher": eigene_mit("media_player", "."),
         "weckwort_regler": eigene_mit("select", r"weckwort|empfindlich|wake|sensitiv"),
         "mikrofon_stumm": eigene_mit("switch", r"stumm|mute"),
+        # Regler des eigenen Geräts für geraet_einstellen
+        "regler": {k: v for k, v in {
+            "weckwort_empfindlichkeit": eigene_mit("select", r"weckwort|empfindlich"),
+            "mikrofon_verstaerkung": eigene_mit("number", r"weckwort.?verst"),
+            "lautstaerke": eigene_mit("media_player", "."),
+            "helligkeit": eigene_mit("light", r"helligkeit"),
+            "bildschirmschoner": eigene_mit("switch", r"bildschirmschoner"),
+            "weiterhoeren": eigene_mit("switch", r"weiterh"),
+            "bild_gedreht": eigene_mit("switch", r"gedreht"),
+        }.items() if v},
         "geraet_entitaeten": sorted(eigene),
         "personen": personen,
         "personen_namen": [_name(z) for z in nach_domain.get("person", [])],

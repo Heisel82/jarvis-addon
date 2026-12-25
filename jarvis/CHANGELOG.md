@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.0.5
+
+- Jarvis lässt sich per Sprache selbst einstellen: wie gut er hört, Mikrofon, Lautstärke, Display, Bildschirmschoner und Weiterhören.
+- Neuer Regler „Frechheit“ von 0 bis 10. Ab Werk bleibt er höflich.
+
 ## 1.0.4
 
 - Jarvis liest keine verirrten Steuerzeichen mehr vor und fragt bei einer leeren Antwort einmal nach.

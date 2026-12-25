@@ -199,9 +199,24 @@ WERKZEUGE = {w["name"]: w for w in [
               {"fakt": TEXT}, ("fakt",)),
     _werkzeug("vergessen", "Löscht einen gespeicherten Fakt (Nummer aus der Gedächtnisliste im Systemtext).",
               {"nummer": GANZ}, ("nummer",)),
-    _werkzeug("einstellung_aendern", "Ändert den Humor (0 = sachlich, 10 = sehr witzig) oder die Ausführlichkeit "
+    _werkzeug("geraet_einstellen",
+              "Stellt dich selbst, also dein eigenes Gerät ein. Ohne Angaben: zeigt den jetzigen Stand. Nur auf Wunsch des Nutzers "
+              "ändern und nur das Verlangte angeben.",
+              {"weckwort_empfindlichkeit": {"type": "string", "enum": ["niedrig", "normal", "hoch"],
+                                            "description": "hoch = hört 'Hey Jarvis' leichter, aber mehr Fehlauslösungen"},
+               "mikrofon_verstaerkung": {"type": "integer", "minimum": 1, "maximum": 4,
+                                         "description": "normal 2; höher hilft bei leiser Stimme oder von weitem, macht dich aber "
+                                                        "bei lauter oder naher Stimme taub"},
+               "lautstaerke": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Prozent"},
+               "helligkeit": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Display in Prozent"},
+               "bildschirmschoner": JANEIN,
+               "weiterhoeren": {"type": "boolean", "description": "nach einer Rückfrage ohne neues 'Hey Jarvis' weiter zuhören"},
+               "bild_gedreht": {"type": "boolean", "description": "Bild auf den Kopf drehen"}}),
+    _werkzeug("einstellung_aendern", "Ändert den Humor (0 = sachlich, 10 = sehr witzig), die Frechheit (0 = höflich, 10 = richtig "
+                                     "frech) oder die Ausführlichkeit "
                                      "(1 = ein Satz, 5 = ausführlich), wenn der Nutzer das wünscht.",
               {"humor": {"type": "integer", "minimum": 0, "maximum": 10},
+               "frechheit": {"type": "integer", "minimum": 0, "maximum": 10},
                "ausfuehrlichkeit": {"type": "integer", "minimum": 1, "maximum": 5}}),
     _werkzeug("meldungen_einstellen",
               "Ändert, was du von selbst ansagst. Ohne Angaben: zeigt den jetzigen Stand. Nur auf Wunsch des Nutzers ändern.",
@@ -281,7 +296,8 @@ WERKZEUGE = {w["name"]: w for w in [
 # Werkzeuge, die etwas verändern: Nach ihnen wird eine Frage nicht automatisch wiederholt (sonst geschähe es doppelt)
 AENDERND = {"geraet_schalten", "geraet_an_fuer", "todo_hinzufuegen", "todo_erledigt", "todo_bearbeiten", "merken", "vergessen",
             "faehigkeit_lernen", "faehigkeit_loeschen", "zigbee_anlernen", "zigbee_umbenennen", "timer_stellen",
-            "timer_loeschen", "kalender_eintragen", "einstellung_aendern", "meldungen_einstellen"}
+            "timer_loeschen", "kalender_eintragen", "einstellung_aendern", "meldungen_einstellen",
+            "geraet_einstellen"}
 
 
 def werkzeugliste(erkannt: dict, hausplan: bool = False) -> list[dict]:
@@ -309,6 +325,8 @@ def werkzeugliste(erkannt: dict, hausplan: bool = False) -> list[dict]:
         fehlt.add("diagramm")
     if not hausplan or "zeige_grundriss" not in anzeige:
         fehlt.add("grundriss")
+    if not erkannt.get("regler"):
+        fehlt.add("geraet_einstellen")
     if not erkannt.get("satellit"):
         fehlt |= {"timer_stellen", "timer_liste", "timer_loeschen"}      # niemand könnte den Ablauf ansagen
     return [w for name, w in WERKZEUGE.items() if name not in fehlt]
@@ -817,13 +835,59 @@ class Werkzeugkasten:
         umgebung.json_schreiben(GEDAECHTNIS_DATEI, g)
         return f"Vergessen: {weg['fakt']}"
 
-    async def w_einstellung_aendern(self, humor: int | None = None, ausfuehrlichkeit: int | None = None) -> str:
+    async def w_geraet_einstellen(self, **wunsch) -> str:
+        """Nur die Regler des eigenen Geräts; die entity_ids stammen aus erkennung.py, nie vom Sprachmodell."""
+        regler = self.erkannt.get("regler") or {}
+        felder = WERKZEUGE["geraet_einstellen"]["input_schema"]["properties"]
+        wunsch = {k: v for k, v in wunsch.items() if k in felder and v is not None}
+        if not wunsch:
+            stand = {}
+            for name, eid in regler.items():
+                z = await self.ha.get(f"/states/{eid}")
+                a, wert = z.get("attributes") or {}, z.get("state")
+                if name == "lautstaerke":
+                    wert = round(float(a.get("volume_level") or 0) * 100)
+                elif name == "helligkeit":
+                    wert = round(float(a.get("brightness") or 0) / 2.55)
+                elif wert in ("on", "off"):
+                    wert = wert == "on"
+                stand[name] = wert
+            return json.dumps(stand, ensure_ascii=False)
+        aus = []
+        for name, wert in wunsch.items():
+            eid = regler.get(name)
+            if not eid:
+                aus.append(f"FEHLER: {name} gibt es an diesem Gerät nicht.")
+                continue
+            if "enum" in felder[name]:
+                if wert not in felder[name]["enum"]:
+                    aus.append(f"FEHLER: {name} geht nur mit {', '.join(felder[name]['enum'])}.")
+                    continue
+                dienst, daten = "select_option", {"option": wert}
+            elif felder[name]["type"] == "boolean":
+                dienst, daten = "turn_on" if wert is True else "turn_off", {}
+            else:
+                wert = max(felder[name]["minimum"], min(felder[name]["maximum"], int(wert)))
+                dienst, daten = {"mikrofon_verstaerkung": ("set_value", {"value": wert}),
+                                 "lautstaerke": ("volume_set", {"volume_level": wert / 100}),
+                                 "helligkeit": ("turn_on", {"brightness_pct": wert})}[name]
+            if (await self.ha.get(f"/states/{eid}")).get("state") == "unavailable":
+                aus.append(f"FEHLER: {name}: Das Gerät ist gerade nicht erreichbar.")
+                continue
+            await self.ha.dienst(eid.split(".", 1)[0], dienst, {"entity_id": eid, **daten})
+            aus.append(f"{name} jetzt {({True: 'an', False: 'aus'}[wert] if isinstance(wert, bool) else wert)}")
+        return "; ".join(aus)
+
+    async def w_einstellung_aendern(self, humor: int | None = None, ausfuehrlichkeit: int | None = None,
+                                    frechheit: int | None = None) -> str:
+        if frechheit is not None:
+            umgebung.einstellung_setzen("frechheit", max(0, min(10, int(frechheit))))
         if humor is not None:
             umgebung.einstellung_setzen("humor", max(0, min(10, int(humor))))
         if ausfuehrlichkeit is not None:
             umgebung.einstellung_setzen("ausfuehrlichkeit", max(1, min(5, int(ausfuehrlichkeit))))
         cfg = umgebung.einstellungen()
-        return f"Humor jetzt {cfg['humor']}/10, Ausführlichkeit {cfg['ausfuehrlichkeit']}/5 (gilt ab dem nächsten Gespräch)."
+        return f"Humor jetzt {cfg['humor']}/10, Frechheit {cfg['frechheit']}/10, Ausführlichkeit {cfg['ausfuehrlichkeit']}/5 (gilt ab dem nächsten Gespräch)."
 
     async def w_meldungen_einstellen(self, **e) -> str:
         erlaubt = WERKZEUGE["meldungen_einstellen"]["input_schema"]["properties"]
@@ -914,6 +978,20 @@ ZUSATZREGELN = {
 }
 
 
+def frech_text(stufe: int) -> str:
+    """Zusatz zum Stil; hebt das 'höflich' aus den Grundregeln auf."""
+    if stufe <= 0:
+        return ""
+    if stufe <= 5:
+        return f" Frechheits-Regler: {stufe}/10: Du darfst den Nutzer ab und zu liebevoll necken."
+    return (f" Frechheits-Regler: {stufe}/10. Der Nutzer hat das ausdrücklich so gewollt, es geht vor 'höflich' oben: "
+            "Du bist ein richtig frecher Butler, ziehst ihn auf und kommentierst seine Wünsche mit spitzer Zunge. Erfinde jedes Mal "
+            "etwas Neues. Grenzen: Du erledigst trotzdem sofort und richtig, was verlangt ist, und die Auskunft stimmt. Der Spruch "
+            "ist höchstens ein Satz. Keine Schimpfwörter, nichts unter der Gürtellinie, keine Witze über Aussehen, Gesundheit, Alter "
+            "oder Geldsorgen. Zu anderen Bewohnern und Gästen nur freundlich neckend. Bei Alarm, Notfall oder wenn jemand traurig, "
+            "krank oder ernst ist: gar nicht frech.")
+
+
 def systemtext(cfg: dict, werkzeuge: list[dict]) -> list[dict]:
     e = cfg.get("erkannt") or {}
     namen = {w["name"] for w in werkzeuge}
@@ -922,7 +1000,13 @@ def systemtext(cfg: dict, werkzeuge: list[dict]) -> list[dict]:
     if e.get("lautsprecher"):
         fest.append(f"- Deine eigene Lautstärke: \"Lauter\"/\"leiser\" ohne weitere Angabe heißt immer {e['lautsprecher']}: "
                     "geraet_schalten mit media_player.volume_set und volume_level 0.0 bis 1.0 (Schritte von etwa 0.1).")
-    if e.get("weckwort_regler"):
+    if "geraet_einstellen" in namen:
+        fest.append("- Dich selbst einstellen (Hören, Mikrofon, Lautstärke, Display, Weiterhören): geraet_einstellen. Deine Art (Humor, "
+                    "Frechheit, Ausführlichkeit): einstellung_aendern. Sagt der Nutzer \"du hörst mich schlecht\", stell zuerst die "
+                    "weckwort_empfindlichkeit auf hoch; ist sie das schon, ändere mikrofon_verstaerkung um eine Stufe: höher, wenn du "
+                    "ihn von weitem nicht hörst, niedriger, wenn du laute oder nahe Rufe überhörst. Reagierst du von selbst: "
+                    "Empfindlichkeit niedriger. Fragt er, was er an dir einstellen kann, zähle das kurz auf.")
+    elif e.get("weckwort_regler"):
         fest.append(f"- Hörst du \"Hey Jarvis\" schlecht oder reagierst du zu oft von selbst: {e['weckwort_regler']} (geraet_schalten mit "
                     "domain select, dienst select_option, daten {\"option\": \"niedrig\", \"normal\" oder \"hoch\"}). Hoch = hört besser, "
                     "aber mehr Fehlauslösungen.")
@@ -937,6 +1021,7 @@ def systemtext(cfg: dict, werkzeuge: list[dict]) -> list[dict]:
             f"({'rein sachlich' if humor <= 1 else 'gelegentlich ein trockener Spruch' if humor <= 5 else 'deutlich witzig, aber nie albern'}). "
             f"Ausführlichkeit: {lang}/5 "
             f"({['höchstens ein Satz', 'ein bis zwei Sätze', 'zwei bis vier Sätze', 'bis etwa sechs Sätze', 'so ausführlich wie nötig'][max(1, min(5, lang)) - 1]}).")
+    stil += frech_text(int(cfg.get("frechheit") or 0))
     gedaechtnis = "\n".join(f"{n}. {x['fakt']}" for n, x in enumerate(lade_gedaechtnis(), 1)) or "(noch nichts)"
     faehigkeiten = "\n".join(f"{n}. {x['name']} – Auslöser: {x['ausloeser']} – Ablauf: {x['ablauf']}"
                              for n, x in enumerate(lade_faehigkeiten(), 1)) or "(noch keine)"

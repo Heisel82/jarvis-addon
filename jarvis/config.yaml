@@ -1,5 +1,5 @@
 name: Jarvis
-version: "1.0.4"
+version: "1.0.5"
 slug: jarvis
 description: Persönlicher Sprachassistent für das Jarvis-Gerät. Richtet sich fast von selbst ein.
 arch:
